@@ -17,16 +17,15 @@
 
     <!-- Filter Form -->
     <form method="GET" action="{{ route('kepalaro.history') }}" class="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4 bg-gray-50 p-4 rounded-lg">
-        <!-- Status -->
-        <div>
-            <label for="status" class="block text-sm font-medium text-gray-700 mb-1">Status</label>
-            <select name="status" id="status" class="w-full border-gray-300 rounded-lg">
-                <option value="all" {{ ($filters['status'] ?? '') == 'all' ? 'selected' : '' }}>Semua</option>
-                <option value="pending" {{ ($filters['status'] ?? '') == 'pending' ? 'selected' : '' }}>Pending</option>
-                <option value="diterima" {{ ($filters['status'] ?? '') == 'diterima' ? 'selected' : '' }}>Diterima</option>
-                <option value="ditolak" {{ ($filters['status'] ?? '') == 'ditolak' ? 'selected' : '' }}>Ditolak</option>
-            </select>
-        </div>
+      <!-- Status -->
+<div>
+    <label for="status" class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+    <select name="status" id="status" class="w-full border-gray-300 rounded-lg">
+        <option value="all" {{ ($filters['status'] ?? '') == 'all' ? 'selected' : '' }}>Semua Status</option>
+        <option value="approved" {{ ($filters['status'] ?? '') == 'approved' ? 'selected' : '' }}>Disetujui</option>
+        <option value="rejected" {{ ($filters['status'] ?? '') == 'rejected' ? 'selected' : '' }}>Ditolak</option>
+    </select>
+</div>
 
         <!-- Dari tanggal -->
         <div>

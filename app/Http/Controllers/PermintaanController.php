@@ -77,26 +77,54 @@ class PermintaanController extends Controller
     /**
      * Ambil detail permintaan berdasarkan tiket (API)
      */
-    public function getDetail($tiket)
-    {
-        $permintaan = Permintaan::with(['details', 'user'])
+ public function getDetail($tiket)
+{
+    try {
+        $permintaan = Permintaan::with(['user', 'details'])
             ->where('tiket', $tiket)
             ->firstOrFail();
 
+        // Ambil data pengiriman dengan kolom yang benar
+        $pengirimanRow = \DB::table('pengiriman')
+            ->where('tiket_permintaan', $tiket)
+            ->first();
+
+        $pengiriman = null;
+        if ($pengirimanRow) {
+            $items = @json_decode($pengirimanRow->items, true);
+            $pengiriman = [
+                'tanggal_pengiriman' => $pengirimanRow->tanggal_transaksi,
+                'items' => is_array($items) ? $items : [],
+                'catatan' => $pengirimanRow->catatan ?? '-',
+            ];
+        }
+
         return response()->json([
-            'tiket'              => $permintaan->tiket,
+            'tiket' => $permintaan->tiket,
+            'name' => $permintaan->user->name,
             'tanggal_permintaan' => $permintaan->tanggal_permintaan,
-            'name'               => $permintaan->user->name,
-            'details'            => $permintaan->details->map(function ($detail) {
+            'status_gudang' => $permintaan->status_gudang,
+            'status_admin' => $permintaan->status_admin,
+            'catatan_admin' => $permintaan->catatan_admin,
+            'details' => $permintaan->details->map(function ($detail) {
                 return [
-                    'nama'       => $detail->nama_item,
-                    'deskripsi'  => $detail->deskripsi ?? '-',
-                    'jumlah'     => $detail->jumlah,
+                    'nama' => $detail->nama_item ?? '-',
+                    'kategori' => $detail->kategori ?? '-',
+                    'deskripsi' => $detail->deskripsi ?? '-',
+                    'jumlah' => $detail->jumlah,
                     'keterangan' => $detail->keterangan ?? '-',
                 ];
             }),
+            'pengiriman' => $pengiriman,
         ]);
+    } catch (\Exception $e) {
+        \Log::error("Gagal muat detail request: " . $e->getMessage());
+        return response()->json([
+            'error' => 'Gagal memuat data',
+            'message' => $e->getMessage()
+        ], 500);
     }
+}
     /**
  * Ambil status approval per tahap
  */

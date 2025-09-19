@@ -70,7 +70,7 @@
                     </div>
                     <div>
                         <h6 class="mb-0">Pending</h6>
-                        <h4 class="mb-0 fw-bold text-warning">3</h4>
+                        <h4 class="mb-0 fw-bold text-warning">{{ $requests->count() }}</h4>
                     </div>
                 </div>
             </div>
@@ -115,152 +115,306 @@
             </tr>
         </thead>
         <tbody>
-            <tr>
-                <td>REQ001</td>
-                <td>08/09/2025</td>
-                <td>RO Batam</td>
-                <td><span class="badge bg-warning">Pending</span></td>
-                <td>
-                    <button class="btn btn-sm btn-primary" onclick="showRequestDetail('REQ001')">Detail</button>
-                </td>
-            </tr>
+            @forelse($requests as $req)
+                <tr>
+                    <td>{{ $req->tiket }}</td>
+                    <td>{{ \Carbon\Carbon::parse($req->tanggal_permintaan)->translatedFormat('d M Y') }}</td>
+                    <td>{{ $req->user->name ?? 'User' }}</td>
+                    <td><span class="badge bg-warning">Menunggu</span></td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" onclick="showRequestDetail('{{ $req->tiket }}')">
+                            Detail
+                        </button>
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="5" class="text-center">Tidak ada permintaan menunggu approval.</td>
+                </tr>
+            @endforelse
         </tbody>
     </table>
 
+    <!-- Pagination -->
+    <div class="pagination-container d-flex justify-content-between align-items-center mt-3">
+        <div class="text-muted">
+            Menampilkan {{ $requests->firstItem() ?? 0 }} hingga {{ $requests->lastItem() ?? 0 }} dari {{ $requests->total() }} entri
+        </div>
+        <nav aria-label="Page navigation">
+            {{ $requests->links() }}
+        </nav>
+    </div>
+
     <!-- Modal -->
-    <div class="modal fade" id="requestDetailModal" tabindex="-1" aria-labelledby="requestDetailLabel" aria-hidden="true">
-        <div class="modal-dialog modal-xl">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="requestDetailLabel">Detail Request Barang</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+<div class="modal fade" id="requestDetailModal" tabindex="-1" aria-labelledby="requestDetailLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="requestDetailLabel">Detail Request Barang</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <!-- Data Request (readonly) -->
+                <div class="mb-4">
+                    <h6 class="fw-bold text-primary mb-2"><i class="bi bi-cart-check"></i> Data Request (readonly)</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>No Tiket:</strong> <span id="detailReqId"></span></p>
+                            <p><strong>Requester:</strong> <span id="detailRequester"></span></p>
+                            <p><strong>Tanggal Request:</strong> <span id="detailTanggal"></span></p>
+                            <p><strong>Status:</strong> <span class="badge bg-warning" id="detailStatus">Menunggu Approval</span></p>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="modal-body">
-                    <!-- Info Request -->
-                    <div class="row mb-4">
+                <!-- Table Items Diminta -->
+                <div class="table-responsive mb-4">
+                    <table class="table table-bordered">
+                        <thead class="table-primary">
+                            <tr>
+                                <th>No</th>
+                                <th>Kategori</th>
+                                <th>Nama Item</th>
+                                <th>Deskripsi</th>
+                                <th>Jumlah Diminta</th>
+                                <th>Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailItems">
+                            <!-- Diisi oleh JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Form Pengiriman (Readonly) -->
+                <div id="section-pengiriman" style="display: none;">
+                    <hr>
+                    <h6 class="fw-bold text-success mb-3"><i class="bi bi-truck"></i> Form Pengiriman (readonly)</h6>
+
+                    <div class="row mb-3">
                         <div class="col-md-6">
-                            <p><strong>ID Request:</strong> <span id="detailReqId"></span></p>
-                            <p><strong>Requester:</strong> <span id="detailRequester"></span></p>
-                        </div>
-                        <div class="col-md-6">
-                            <p><strong>Tanggal:</strong> <span id="detailTanggal"></span></p>
-                            <p><strong>Status:</strong> <span class="badge bg-warning" id="detailStatus"></span></p>
+                            <label class="form-label">Tanggal Pengiriman</label>
+                            <input type="text" class="form-control" id="detailTglKirim" readonly>
                         </div>
                     </div>
 
-                    <!-- Table Items -->
-                    <div class="table-responsive">
+                    <div class="table-responsive mb-3">
                         <table class="table table-bordered">
-                            <thead class="table-light">
+                            <thead class="table-success">
                                 <tr>
                                     <th>No</th>
-                                    <th>Nama Item</th>
-                                    <th>Deskripsi</th>
+                                    <th>Kategori</th>
+                                    <th>Nama</th>
+                                    <th>Tipe</th>
+                                    <th>Merk</th>
+                                    <th>Nomor Serial</th>
                                     <th>Jumlah</th>
                                     <th>Keterangan</th>
                                 </tr>
                             </thead>
-                            <tbody id="detailItems">
-                                <!-- isi via JS -->
+                            <tbody id="detailPengirimanItems">
+                                <!-- Diisi oleh JS -->
                             </tbody>
                         </table>
                     </div>
 
-
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                        <button type="button" class="btn btn-success" onclick="approveRequest()">Approve</button>
-                        <button type="button" class="btn btn-danger" onclick="rejectRequest()">Reject</button>
+                    <div class="mb-3">
+                        <label class="form-label">Catatan</label>
+                        <textarea class="form-control" id="detailCatatanKirim" rows="3" readonly></textarea>
                     </div>
                 </div>
             </div>
+
+           <div class="modal-footer">
+    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+
+    @if(Auth::id() === 13)
+        <button type="button" class="btn btn-success" onclick="approveRequest()">Approve</button>
+        <button type="button" class="btn btn-danger" onclick="rejectRequest()">Reject</button>
+    @elseif(Auth::id() === 14)
+        <button type="button" class="btn btn-success" onclick="approveRequest()">Final Approve</button>
+        <button type="button" class="btn btn-danger" onclick="rejectRequest()">Reject</button>
+    @endif
+</div>
+
+
         </div>
     </div>
-
-
-
-
-        <!-- Pagination -->
-        <div class="pagination-container d-flex justify-content-between align-items-center mt-3">
-            <div class="text-muted">
-                Menampilkan 1 hingga 5 dari 22 entri
-            </div>
-            <nav aria-label="Page navigation">
-                <ul class="pagination mb-0">
-                    <li class="page-item disabled">
-                        <a class="page-link" href="#">Sebelumnya</a>
-                    </li>
-                    <li class="page-item active"><a class="page-link" href="#">1</a></li>
-                    <li class="page-item"><a class="page-link" href="#">2</a></li>
-                    <li class="page-item"><a class="page-link" href="#">3</a></li>
-                    <li class="page-item">
-                        <a class="page-link" href="#">Selanjutnya</a>
-                    </li>
-                </ul>
-            </nav>
-        </div>
-
+</div>
 @endsection
 
-    @push('scripts')
-        <script>
-            function showRequestDetail(id) {
-                const requests = {
-                    "REQ001": {
-                        requester: "RO Batam",
-                        tanggal: "2025-08-25",
-                        status: "Menunggu Approval",
-                        items: [
-                            { nama: "Oli Mesin", deskripsi: "Pelumas mesin motor", jumlah: 50, keterangan: "Urgent" },
-                            { nama: "Filter Udara", deskripsi: "Filter udara standar", jumlah: 30, keterangan: "Stok menipis" },
-                            { nama: "Busi", deskripsi: "Busi NGK", jumlah: 100, keterangan: "-" },
-                        ]
-                    }
-                };
+@push('scripts')
+<script>
+    function showRequestDetail(tiket) {
+    fetch(`/requestbarang/${tiket}`)
+        .then(response => {
+            if (!response.ok) throw new Error('Not Found');
+            return response.json();
+        })
+        .then(data => {
+            console.log("🔍 Data lengkap dari API:", data); // 🔥 DEBUG: cek isi data
 
-                let req = requests[id];
-                if (req) {
-                    document.getElementById("detailReqId").innerText = id;
-                    document.getElementById("detailRequester").innerText = req.requester;
-                    document.getElementById("detailTanggal").innerText = req.tanggal;
-                    document.getElementById("detailStatus").innerText = req.status;
+            document.getElementById("detailReqId").innerText = data.tiket;
+            document.getElementById("detailRequester").innerText = data.user?.name || 'User';
+            document.getElementById("detailTanggal").innerText = new Date(data.tanggal_permintaan)
+                .toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric'
+                });
 
-                    let itemsHtml = "";
-                    req.items.forEach((item, index) => {
-                        itemsHtml += `
+            const statusBadge = document.getElementById("detailStatus");
+            if (statusBadge) {
+                statusBadge.innerText = "Menunggu Approval";
+                statusBadge.className = "badge bg-warning";
+            }
+
+            // Isi barang diminta
+            let itemsHtml = "";
+            data.details.forEach((item, index) => {
+                itemsHtml += `
                     <tr>
                         <td>${index + 1}</td>
-                        <td>${item.nama}</td>
-                        <td>${item.deskripsi}</td>
+                        <td>${item.kategori || '-'}</td>
+                        <td>${item.nama || '-'}</td>
+                        <td>${item.deskripsi || '-'}</td>
                         <td>${item.jumlah}</td>
-                        <td>${item.keterangan}</td>
+                        <td>${item.keterangan || '-'}</td>
                     </tr>
                 `;
-                    });
-                    document.getElementById("detailItems").innerHTML = itemsHtml;
+            });
+            document.getElementById("detailItems").innerHTML = itemsHtml;
+
+            // Tampilkan form pengiriman jika ada
+            const sectionPengiriman = document.getElementById("section-pengiriman");
+            if (data.pengiriman && sectionPengiriman) {
+                sectionPengiriman.style.display = "block";
+
+                const tglInput = document.getElementById("detailTglKirim");
+                if (tglInput) {
+                    tglInput.value = new Date(data.pengiriman.tanggal_pengiriman)
+                        .toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'long',
+                            year: 'numeric'
+                        });
                 }
 
-                let modal = new bootstrap.Modal(document.getElementById('requestDetailModal'));
-                modal.show();
+                let kirimHtml = "";
+                (data.pengiriman.items || []).forEach((item, index) => {
+                    kirimHtml += `
+                        <tr>
+                            <td>${index + 1}</td>
+                            <td>${item.kategori || '-'}</td>
+                            <td>${item.nama_item || '-'}</td>
+                            <td>${item.tipe || '-'}</td>
+                            <td>${item.merk || '-'}</td>
+                            <td>${item.sn || '-'}</td>
+                            <td>${item.jumlah || '-'}</td>
+                            <td>${item.keterangan || '-'}</td>
+                        </tr>
+                    `;
+                });
+                document.getElementById("detailPengirimanItems").innerHTML = kirimHtml;
+
+                const catatanInput = document.getElementById("detailCatatanKirim");
+                if (catatanInput) {
+                    catatanInput.value = data.pengiriman.catatan || '';
+                }
+            } else if (sectionPengiriman) {
+                sectionPengiriman.style.display = "none";
             }
 
-            function approveRequest() {
+            window.currentTiket = data.tiket;
+        })
+        .catch(err => {
+            console.error('❌ Gagal muat detail request:', err);
+            alert('Gagal memuat detail request.');
+        });
+
+    let modal = new bootstrap.Modal(document.getElementById('requestDetailModal'));
+    modal.show();
+}
+
+    function approveRequest() {
+        const tiket = window.currentTiket;
+        if (!tiket) return;
+
+        fetch("{{ route('superadmin.approve') }}", {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ tiket })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
                 document.getElementById("detailStatus").innerText = "Disetujui";
                 document.getElementById("detailStatus").className = "badge bg-success";
-                alert("Request berhasil disetujui!");
+                alert(data.message);
+                location.reload();
+            } else {
+                alert('Gagal: ' + data.message);
             }
+        })
+        .catch(err => {
+            console.error('Error:', err);
+            alert('Terjadi kesalahan teknis.');
+        });
+    }
+    function finalApproveRequest() {
+    const tiket = window.currentTiket;
+    if (!tiket) return;
 
-            function rejectRequest() {
-                let alasan = prompt("Masukkan alasan penolakan request:");
-                if (alasan && alasan.trim() !== "") {
-                    document.getElementById("detailStatus").innerText = "Ditolak";
-                    document.getElementById("detailStatus").className = "badge bg-danger";
-                    alert("Request ditolak dengan alasan: " + alasan);
-                } else {
-                    alert("Penolakan dibatalkan. Alasan wajib diisi!");
-                }
-            }
+    fetch("{{ route('superadmin.final.approve') }}", {
+        method: 'POST',
+        headers: {
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ tiket })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById("detailStatus").innerText = "Disetujui Final";
+            document.getElementById("detailStatus").className = "badge bg-success";
+            alert(data.message);
+            location.reload();
+        } else {
+            alert('Gagal: ' + data.message);
+        }
+    })
+    .catch(err => {
+        console.error('Error:', err);
+        alert('Terjadi kesalahan teknis.');
+    });
+}
 
-        </script>
-    @endpush
+    function rejectRequest() {
+    const tiket = $('#modalTiket').text(); 
+    const catatan = $('#modalCatatan').val(); // kalau ada field catatan di modal
+
+    $.ajax({
+        url: "{{ route('superadmin.reject') }}",
+        method: "POST",
+        data: {
+            tiket: tiket,
+            catatan: catatan,
+            _token: "{{ csrf_token() }}"
+        },
+        success: function(response) {
+            alert(response.message);
+            location.reload();
+        },
+        error: function(xhr) {
+            alert(xhr.responseJSON.message);
+        }
+    });
+}
+
+</script>
+@endpush

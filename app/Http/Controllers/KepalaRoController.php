@@ -10,18 +10,18 @@ class KepalaROController extends Controller
 {
     // Dashboard: Daftar permintaan menunggu approval
     public function index()
-    {
-        $user = Auth::user(); // Kepala RO login
+{
+    $user = Auth::user();
 
-        $requests = Permintaan::with(['user', 'details'])
-            ->where('status', 'pending')
-            ->whereHas('user', function($q) use ($user) {
-                $q->where('region', $user->region); // filter berdasarkan region
-            })
-            ->get();
+    $requests = Permintaan::with(['user', 'details'])
+        ->where('status_ro', 'pending') // Cuma yang belum disetujui/ditolak
+        ->whereHas('user', function($q) use ($user) {
+            $q->where('region', $user->region);
+        })
+        ->get();
 
-        return view('kepalaro.dashboard', compact('requests'));
-    }
+    return view('kepalaro.dashboard', compact('requests'));
+}
 
 
     // History: Semua permintaan (disetujui/ditolak)
@@ -55,7 +55,7 @@ class KepalaROController extends Controller
 }
 
     // Approve permintaan
-    public function approve($id)
+  public function approve($id)
 {
     $user = Auth::user();
 
@@ -63,18 +63,20 @@ class KepalaROController extends Controller
         ->whereHas('user', function($q) use ($user) {
             $q->where('region', $user->region);
         })
+        ->where('status_ro', 'pending') // Pastikan belum diproses
         ->firstOrFail();
 
-    // ✅ Update status RO & status global
     $request->update([
         'status_ro' => 'approved',
         'approved_by_ro' => Auth::id(),
-        'status' => 'pending', // Tetap pending, karena belum sampai ke Super Admin
+        // Jangan set status global = 'pending' agar tidak bingung
+        // Kamu bisa kosongkan atau set ke nilai lain jika perlu
     ]);
 
-    return redirect()->back()->with('success', 'Permintaan disetujui!');
+    return redirect()->back()->with('success', 'Permintaan disetujui dan diteruskan!');
 }
 
+// Reject permintaan
 public function reject($id)
 {
     $user = Auth::user();
@@ -83,15 +85,14 @@ public function reject($id)
         ->whereHas('user', function($q) use ($user) {
             $q->where('region', $user->region);
         })
+        ->where('status_ro', 'pending') // Hanya yang belum diproses
         ->firstOrFail();
 
-    // ✅ Update status RO & status global
     $request->update([
         'status_ro' => 'rejected',
         'catatan_ro' => $request->catatan ?? 'Ditolak oleh Kepala RO',
-        'status' => 'ditolak by: Kepala RO',
     ]);
 
-    return redirect()->back()->with('success', 'Permintaan ditolak!');
+    return redirect()->back()->with('success', 'Permintaan ditolak.');
 }
 }

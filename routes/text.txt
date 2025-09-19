@@ -1,0 +1,309 @@
+ini referensi kode javascript yang saya gunakan untuk user dengan fitur dropdown berdasarkan filter kategori untuk dropdown nama/jenis dan filter kategori dan jenis untuk drop down tipe
+<script>
+        let noRow = 1;
+
+        function showForm() {
+            document.getElementById('history-section').classList.add('hidden');
+            document.getElementById('form-section').classList.remove('hidden');
+        }
+
+        // Inisialisasi dropdown pada baris pertama saat halaman dimuat
+        document.addEventListener('DOMContentLoaded', function () {
+            const firstRow = document.querySelector('#request-table-body tr');
+            if (!firstRow) return;
+
+            const selectKategori = firstRow.querySelector('select[name*="[kategori]"]');
+            const selectNama = firstRow.querySelector('select[name*="[nama]"]');
+            const selectTipe = firstRow.querySelector('select[name*="[deskripsi]"]');
+
+            // Pastikan elemen ada
+            if (selectKategori && selectNama && selectTipe) {
+                // Pasang event listener agar reaktif saat ganti kategori
+                selectKategori.addEventListener('change', () => {
+                    loadItemsByKategori(selectKategori, selectNama);
+                    loadTipeByKategoriAndJenis(selectKategori, selectNama, selectTipe);
+                });
+
+                selectNama.addEventListener('change', () => {
+                    loadTipeByKategoriAndJenis(selectKategori, selectNama, selectTipe);
+                });
+
+                // Isi dropdown saat halaman dimuat jika kategori sudah dipilih
+                if (selectKategori.value) {
+                    loadItemsByKategori(selectKategori, selectNama);
+                }
+            }
+        });
+
+        function closeDetailModal() {
+            const modal = document.getElementById('detail-modal') || document.querySelector('[x-show="showDetail"]');
+            if (modal) {
+                modal.style.display = 'none';
+            }
+            const alpineEl = document.querySelector('[x-data]');
+            if (alpineEl && alpineEl.__x) {
+                alpineEl.__x.$data.showDetail = false;
+            }
+        }
+
+        // Load nama item berdasarkan kategori
+        async function loadItemsByKategori(selectKategori, targetSelect) {
+            const kategori = selectKategori.value;
+            if (!kategori) return;
+
+            try {
+                const response = await fetch(`/requestbarang/api/jenis-barang?kategori=${kategori}`);
+                const items = await response.json();
+
+                targetSelect.innerHTML = '<option value="">Pilih Item</option>';
+                items.forEach(item => {
+                    const option = document.createElement('option');
+                    option.value = item.id; // Simpan ID untuk ambil tipe nanti
+                    option.textContent = item.nama;
+                    targetSelect.appendChild(option);
+                });
+            } catch (err) {
+                console.error('Gagal muat daftar barang:', err);
+                targetSelect.innerHTML = '<option value="">Gagal muat data</option>';
+            }
+        }
+
+        // Load tipe/deskripsi berdasarkan kategori DAN jenis_id
+        async function loadTipeByKategoriAndJenis(selectKategori, selectJenis, targetSelect) {
+            const kategori = selectKategori.value;
+            const jenisId = selectJenis.value; // ambil dari <select nama>
+
+            if (!kategori || !jenisId) {
+                targetSelect.innerHTML = '<option value="">Pilih Tipe</option>';
+                return;
+            }
+
+            try {
+                const response = await fetch(`/requestbarang/api/tipe-barang?kategori=${kategori}&jenis_id=${jenisId}`);
+                const tipes = await response.json();
+
+                targetSelect.innerHTML = '<option value="">Pilih Tipe</option>';
+                tipes.forEach(tipe => {
+                    const option = document.createElement('option');
+                    option.value = tipe.nama;
+                    option.textContent = tipe.nama;
+                    targetSelect.appendChild(option);
+                });
+            } catch (err) {
+                console.error('Gagal muat daftar tipe:', err);
+                targetSelect.innerHTML = '<option value="">Gagal muat data</option>';
+            }
+        }
+
+        function tambahRow() {
+            noRow++;
+            const tbody = document.getElementById('request-table-body');
+            const row = document.createElement('tr');
+            row.classList.add('hover:bg-gray-50', 'transition-colors');
+
+            row.innerHTML = `
+                <td class="px-4 py-3 text-sm text-center border border-gray-300 bg-gray-50 font-mono">${noRow}</td>
+                <td class="border border-gray-300">
+                    <select name="items[${noRow - 1}][kategori]" class="w-full border-0 outline-none px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required>
+                        <option value="aset">Aset</option>
+                        <option value="non-aset">Non-Aset</option>
+                    </select>
+                </td>
+                <td class="border border-gray-300">
+                    <select name="items[${noRow - 1}][nama]" class="w-full border-0 outline-none px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required>
+                        <option value="">Pilih Item</option>
+                    </select>
+                </td>
+                <td class="border border-gray-300">
+                    <select name="items[${noRow - 1}][deskripsi]" class="w-full border-0 outline-none px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required>
+                        <option value="">Pilih Tipe</option>
+                    </select>
+                </td>
+                <td class="border border-gray-300">
+                    <input type="number" class="w-full border-0 outline-none px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" name="items[${noRow - 1}][jumlah]" min="1" value="1" required>
+                </td>
+                <td class="border border-gray-300">
+                    <input type="text" class="w-full border-0 outline-none px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" name="items[${noRow - 1}][keterangan]" required>
+                </td>
+                <td class="px-4 py-3 text-center border border-gray-300">
+                    <button type="button" onclick="removeRow(this)" class="btn btn-sm btn-danger bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(row);
+
+            const selectKategori = row.querySelector('select[name*="[kategori]"]');
+            const selectNama = row.querySelector('select[name*="[nama]"]');
+            const selectTipe = row.querySelector('select[name*="[deskripsi]"]');
+
+            // Saat kategori berubah → isi dropdown "Nama Item"
+            selectKategori.addEventListener('change', () => {
+                loadItemsByKategori(selectKategori, selectNama);
+                // Reset tipe saat kategori berubah
+                selectTipe.innerHTML = '<option value="">Pilih Tipe</option>';
+            });
+
+            // Saat nama item (jenis) berubah → isi dropdown "Tipe" berdasarkan kategori + jenis
+            selectNama.addEventListener('change', () => {
+                loadTipeByKategoriAndJenis(selectKategori, selectNama, selectTipe);
+            });
+
+            // Muat awal jika perlu
+            if (selectKategori.value) {
+                loadItemsByKategori(selectKategori, selectNama);
+            }
+        }
+
+        function removeRow(btn) {
+            const row = btn.closest('tr');
+            row.remove();
+            const rows = document.querySelectorAll('#request-table-body tr');
+            rows.forEach((row, index) => {
+                const noCell = row.cells[0];
+                if (noCell) {
+                    noCell.textContent = index + 1;
+                }
+            });
+            noRow = rows.length;
+        }
+
+        function cancelForm() {
+            document.getElementById('form-section').classList.add('hidden');
+            document.getElementById('history-section').classList.remove('hidden');
+            document.getElementById('request-form').reset();
+
+            const tbody = document.getElementById('request-table-body');
+            tbody.innerHTML = '';
+
+            const row = document.createElement('tr');
+            row.classList.add('hover:bg-gray-50', 'transition-colors');
+            row.innerHTML = `
+                <td class="px-4 py-3 text-sm text-center border border-gray-300 bg-gray-50 font-mono">1</td>
+                <td class="border border-gray-300">
+                    <select name="items[0][kategori]" class="w-full border-0 outline-none px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required>
+                        <option value="aset">Aset</option>
+                        <option value="non-aset">Non-Aset</option>
+                    </select>
+                </td>
+                <td class="border border-gray-300">
+                    <select name="items[0][nama]" class="w-full border-0 outline-none px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required>
+                        <option value="">Pilih Item</option>
+                    </select>
+                </td>
+                <td class="border border-gray-300">
+                    <select name="items[0][deskripsi]" class="w-full border-0 outline-none px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required>
+                        <option value="">Pilih Tipe</option>
+                    </select>
+                </td>
+                <td class="border border-gray-300">
+                    <input type="number" class="w-full border-0 outline-none px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" name="items[0][jumlah]" min="1" value="1" required>
+                </td>
+                <td class="border border-gray-300">
+                    <input type="text" class="w-full border-0 outline-none px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" name="items[0][keterangan]" required>
+                </td>
+                <td class="px-4 py-3 text-center border border-gray-300">
+                    <button type="button" class="btn btn-sm btn-danger opacity-50 cursor-not-allowed" disabled>
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(row);
+
+            const selectKategori = row.querySelector('select[name*="[kategori]"]');
+            const selectNama = row.querySelector('select[name*="[nama]"]');
+            const selectTipe = row.querySelector('select[name*="[deskripsi]"]');
+
+            selectKategori.addEventListener('change', () => {
+                loadItemsByKategori(selectKategori, selectNama);
+                loadTipeByKategoriAndJenis(selectKategori, selectNama, selectTipe);
+            });
+
+            selectNama.addEventListener('change', () => {
+                loadTipeByKategoriAndJenis(selectKategori, selectNama, selectTipe);
+            });
+
+            noRow = 1;
+        }
+
+        function showStatusDetailModal(tiket, userRole) {
+            console.log("Mengambil detail untuk tiket:", tiket);
+            fetch(`/requestbarang/api/permintaan/${tiket}/status`)
+                .then(response => {
+                    if (!response.ok) throw new Error('Not Found');
+                    return response.json();
+                })
+                .then(data => {
+                    console.log("Data diterima:", data);
+                    const modal = document.querySelector('#status-detail-modal');
+                    if (modal && modal.__x) {
+                        modal.__x.$data.status = data;
+                        modal.__x.$data.role = userRole;
+                        modal.__x.$data.showStatusDetail = true;
+                    }
+                })
+                .catch(err => {
+                    console.error("Error:", err);
+                    alert('Gagal muat detail status approval. Cek koneksi atau login ulang.');
+                });
+        }
+
+        function showDetail(tiket) {
+            const modalSpinner = document.getElementById('modal-spinner');
+            const modalContent = document.getElementById('modal-content');
+            modalSpinner.style.display = 'block';
+            modalContent.style.display = 'none';
+
+            const modal = document.querySelector('[x-show="showDetail"]');
+            if (modal && modal.style.display === 'none') {
+                modal.style.display = 'block';
+                setTimeout(() => modal.classList.add('opacity-100'), 10);
+            }
+
+            fetch(`/requestbarang/${tiket}`)
+                .then(response => {
+                    if (!response.ok) throw new Error('Not Found');
+                    return response.json();
+                })
+                .then(data => {
+                    document.getElementById('modal-ticket-name').textContent = data.tiket;
+                    document.getElementById('modal-ticket-date').textContent = new Date(data.tanggal_permintaan)
+                        .toLocaleDateString('id-ID', {
+                            weekday: 'long',
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric'
+                        });
+                    document.getElementById('modal-ticket-user').textContent = data.name || '-';
+                    document.getElementById('modal-ticket-count').textContent = data.details.length;
+
+                    const itemsList = document.getElementById('modal-items-list');
+                    itemsList.innerHTML = '';
+                    data.details.forEach((item, index) => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td class="px-4 py-2 border-b text-center">${index + 1}</td>
+                            <td class="px-4 py-2 border-b">${item.nama}</td>
+                            <td class="px-4 py-2 border-b">${item.deskripsi || '-'}</td>
+                            <td class="px-4 py-2 border-b text-center">${item.jumlah}</td>
+                            <td class="px-4 py-2 border-b">${item.keterangan || '-'}</td>
+                        `;
+                        itemsList.appendChild(row);
+                    });
+
+                    modalSpinner.style.display = 'none';
+                    modalContent.style.display = 'block';
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    modalSpinner.style.display = 'none';
+                    modalContent.innerHTML = `
+                        <div class="text-center text-red-600 p-4">
+                            <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
+                            <p>Detail tidak ditemukan atau terjadi kesalahan.</p>
+                        </div>
+                    `;
+                    modalContent.style.display = 'block';
+                });
+        }
+    </script>

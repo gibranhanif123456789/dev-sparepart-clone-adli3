@@ -12,6 +12,8 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\KepalaROController;
 use App\Http\Controllers\DataController;
 use App\Http\Controllers\PengirimanController;
+// use App\Http\Controllers\APIController;
+
 
 
 
@@ -61,6 +63,12 @@ Route::middleware(['auth', 'role:1'])
     ->group(function () {
         Route::get('/dashboard', 'dashboard')->name('dashboard');
         Route::get('/request', 'requestIndex')->name('request.index');
+        Route::post('/approve', 'approve')->name('approve');   // ✅ Ditambahkan
+        Route::post('/final-approve', 'finalApprove')->name('final.approve');
+        Route::post('/superadmin/approve', [SuperAdminController::class, 'approve'])->name('superadmin.approve');
+        Route::post('/superadmin/final-approve', [SuperAdminController::class, 'finalApprove'])->name('superadmin.final.approve');
+        Route::post('/superadmin/reject', [SuperAdminController::class, 'reject'])->name('superadmin.reject');
+        Route::post('/reject', 'reject')->name('reject');    
         Route::get('/sparepart', [SparepartController::class, 'indexAdmin'])->name('sparepart.index');
         Route::get('/sparepart/{tiket_sparepart}/detail', [SparepartController::class, 'showDetail'])->name('sparepart.detail');
         Route::get('/history', 'historyIndex')->name('history.index');
@@ -95,29 +103,29 @@ Route::middleware(['auth', 'role:2'])
 Route::middleware(['auth', 'role:3'])
     ->prefix('kepalagudang')
     ->name('kepalagudang.')
-    ->controller(KepalaGudangController::class)
     ->group(function () {
         Route::get('/dashboard', fn() => view('kepalagudang.dashboard'))->name('dashboard');
-        Route::get('/dashboard', 'dashboard')->name('dashboard');
+        Route::get('/dashboard', [KepalaGudangController::class, 'dashboard'])->name('dashboard');
 
-        Route::get('/request', 'requestIndex')->name('request.index');
-        Route::post('/request/store', 'requestStore')->name('request.store');
+        Route::get('/request', [KepalaGudangController::class, 'requestIndex'])->name('request.index');
+        Route::post('/request/store', [KepalaGudangController::class, 'requestStore'])->name('request.store');
 
         Route::post('/sparepart/store', [SparepartController::class, 'store'])->name('sparepart.store');
         Route::get('/sparepart', [SparepartController::class, 'index'])->name('sparepart.index');
         Route::get('/sparepart/{tiket_sparepart}/detail', [SparepartController::class, 'showDetail'])->name('sparepart.detail');
 
-        Route::get('/history', 'historyIndex')->name('history.index');
-        Route::get('/history/{id}', 'historyDetail')->name('history.detail');
+        // ✅ Approve & Reject
+        Route::post('/approve', [KepalaGudangController::class, 'approve'])->name('approve');
+        Route::post('/reject', [KepalaGudangController::class, 'reject'])->name('reject');
+        Route::post('/kirimS', [KepalaGudangController::class, 'kirim'])->name('kirim');
+
+        Route::get('/history', [KepalaGudangController::class, 'historyIndex'])->name('history.index');
+        Route::get('/history/{id}', [KepalaGudangController::class, 'historyDetail'])->name('history.detail');
 
         Route::get('/profile', fn() => view('kepalagudang.profile'))->name('profile');
 
         Route::put('/sparepart/{id}', [SparepartController::class, 'update'])->name('sparepart.update');
-
-        Route::delete('/sparepart/{id}', [SparepartController::class, 'destroy'])
-            ->name('.sparepart.details.destroy')
-            ->middleware('auth')
-            ->where('serial', '.*');
+        Route::delete('/sparepart/{id}', [SparepartController::class, 'destroy'])->name('.sparepart.details.destroy');
 
         Route::get('/data', [DataController::class, 'index'])->name('data');
 
@@ -136,7 +144,7 @@ Route::middleware(['auth', 'role:3'])
         Route::put('/data/vendor/{id}', [DataController::class, 'updateVendor'])->name('vendor.update');
         Route::delete('/data/vendor/{id}', [DataController::class, 'destroyVendor'])->name('vendor.destroy');
 
-        // 🔥 Baru: Simpan data pengiriman
+        // Simpan data pengiriman
         Route::post('/pengiriman', [PengirimanController::class, 'store'])->name('pengiriman.store');
     });
 
@@ -186,7 +194,6 @@ Route::prefix('requestbarang')
                 ])->filter()->first(),
             ]);
         })->name('api.permintaan.status');
-
         // ✅ API: Ambil jenis barang berdasarkan kategori
         Route::get('/api/jenis-barang', function (\Illuminate\Http\Request $request) {
             $kategori = $request->query('kategori');
@@ -224,4 +231,28 @@ Route::prefix('requestbarang')
                 $query->orderBy('nama')->get(['id', 'nama'])
             );
         })->name('api.tipe.barang');
+         Route::get('/api/cek-sn', function (\Illuminate\Http\Request $request) {
+            $sn = $request->query('sn');
+
+            if (!$sn) {
+                return response()->json(['exists' => false]);
+            }
+
+            $barang = \App\Models\DetailBarang::where('serial_number', $sn)
+                ->where('status', 'tersedia') // Hanya yang tersedia
+                ->first();
+
+            return response()->json([
+                'exists' => (bool) $barang,
+                'data' => $barang ? [
+                    'id' => $barang->id,
+                    'tiket_sparepart' => $barang->tiket_sparepart,
+                    'jenis_id' => $barang->jenis_id,
+                    'tipe_id' => $barang->tipe_id,
+                    'kategorinya' => $barang->listBarang?->kategori ?? '-',
+                ] : null
+            ]);
+        })->name('api.cek.sn');
     });
+
+    
